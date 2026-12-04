@@ -118,7 +118,7 @@ Key properties:
 - **Fixed 60s window.** Freshness is measured from the fact's `createdAt`. Reading a cached fact never extends it, so a reload at 20s returns the same fact and a reload at 65s returns a new one.
 - **Burst protection.** Step 2 is one atomic conditional UPDATE, so exactly one of N concurrent requests can win it (tested with 5 simultaneous requests: one OpenAI call, one stored fact).
 - **Crash safety.** The lock is a 30s *lease*. If a process dies mid-generation, the lock expires and the next request takes over. No manual cleanup.
-- **Step 3 closes a race** the spec's three steps leave open: two requests both see a stale cache, A generates and releases, then B acquires the lock and would generate a second fact in sequence.
+- **Step 3 closes a race** that a plain check, lock, generate flow leaves open: two requests both see a stale cache, A generates and releases, then B acquires the lock and would generate a second fact in sequence.
 - **The dashboard can't be broken by the fact.** `<FactSection/>` sits in its own `<Suspense>` boundary with a skeleton, `getFact` returns result states instead of throwing for OpenAI failures, and the component also catches unexpected errors.
 
 ### OpenAI safety
@@ -140,18 +140,18 @@ Key properties:
 ## Key tradeoffs
 - **DB lock column instead of Redis or an in-memory lock.** It works across multiple server instances with no extra infrastructure and survives restarts. The cost is a couple of extra queries per generation, and a lease (30s) instead of a true mutex.
 - **App-server clock, not DB `now()`.** The lock lease and the 60s cache check both use the app server's `Date.now()`, which keeps the code simple and lets tests control time by setting `createdAt` directly. With a single server this is exact. With several servers, clock skew between them shifts both the 30s lease and the 60s window by the size of the skew (typically milliseconds when servers sync via NTP). That is harmless here because generation is capped at 10s, well under the lease. The fix, if it ever mattered, is to compute the comparisons in SQL with the database's `now()`.
-- **Fixed window, not sliding.** Predictable and matches the spec, but a user can wait up to 60s for a fresh fact.
+- **Fixed window, not sliding.** Predictable and easy to reason about, but a user can wait up to 60s for a fresh fact.
 - **Stale fact on contention.** If another request holds the lock, we return the newest existing fact instead of making the user wait. If there is none, we wait about 1s and then show a "generating" state rather than blocking.
 - **Every generated fact is stored.** Good for history and fallback, but the table grows without bound (see improvements).
 - **"Not a real movie" replies are not stored or cached.** They show as a message instead of a fake "fact", and an existing real fact for the movie is kept if the model later answers inconsistently. The cost: a user whose title isn't a movie triggers an OpenAI call on every dashboard load (the lock still prevents bursts). A movie-database lookup at onboarding would remove that case.
 - **Database sessions over JWT.** Revocable and no user data in the cookie, at the cost of a DB read per request.
 - **Profile data is copied from Google at first sign-in only.** Standard Auth.js behavior; later changes to a Google name or photo are not synced.
-- **Onboarding is one-time by spec**, so a typo in the title can't be fixed in the UI.
+- **Onboarding is one-time by design**, so a typo in the title can't be fixed in the UI.
 - **Next.js Cache Components left off.** Every page reads the session, so everything is dynamic by design.
 - **LLM output is not fact-checked.** The model can state something wrong with confidence; the app does not verify facts.
 - **Tests hit a real Postgres** for realistic lock and concurrency behavior, at the cost of needing a database to run them. Server actions and UI are not covered by automated tests.
 
-## What I would improve with 2 more hours
+## What I would improve next
 1. **Redis (or similar) cache at scale** in front of Postgres, so the hot path of repeated dashboard loads doesn't query the database at all.
 2. **Movie database lookup (e.g. TMDB)** to validate and normalize titles during onboarding, which gives better facts, rejects non-movies early and avoids paying OpenAI to say "not found".
 3. **Rate limiting** per user and per IP on fact generation and sign-in, to cap cost and abuse.
@@ -165,5 +165,5 @@ Key properties:
 - I built this with Claude Code (Claude), working phase by phase: project setup, auth and routing, onboarding, dashboard, fact service, tests, README. I wrote the design decisions up front (routing rules, schema, the cache and lock algorithm, the prompt rules, the test list) and the assistant implemented them.
 - The assistant wrote most of the code and tests. I reviewed each phase, ran the app, and tested it by hand with a real Google login and a real movie.
 - The assistant caught and fixed several issues while building: a Prisma CLI/client version mismatch, a `.gitignore` rule that would have hidden `.env.example`, and the missing `postinstall` that regenerates the Prisma client on a fresh clone. It also suggested the extra cache re-check after taking the lock; I reviewed that addition and kept it.
-- The assistant also ran tests against the real database and a live OpenAI call (including a prompt-injection title) and reported the results. I am responsible for understanding and being able to explain everything submitted here.
+- The assistant also ran tests against the real database and a live OpenAI call (including a prompt-injection title) and reported the results. I am responsible for understanding and being able to explain everything in this repo.
 - Library behavior for newer versions (Next.js 16, Prisma 7, Auth.js v5) was checked against the docs bundled in `node_modules` and by running the code, not assumed.
