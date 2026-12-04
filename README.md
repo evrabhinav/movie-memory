@@ -4,8 +4,6 @@ Sign in with Google, tell the app your favorite movie once, and get a dashboard 
 
 **Stack:** TypeScript, Next.js 16 (App Router), React 19, Tailwind CSS 4, Postgres (Neon), Prisma 7, Auth.js v5 (Google OAuth), OpenAI API, zod, Vitest.
 
-**Variant chosen: A, Backend-Focused (caching and correctness).** See [Why Variant A](#why-variant-a).
-
 ---
 
 ## Setup
@@ -138,9 +136,6 @@ Key properties:
 - A forged or unknown session cookie is treated as logged out.
 
 ---
-
-## Why Variant A
-The interesting engineering in this app is server-side: a cache window with exact boundary semantics, preventing duplicate generation across tabs and refreshes, and degrading gracefully when a third-party API fails. Variant A puts those problems at the center, and they can be tested precisely against a real database (including a 5-way concurrent burst). Variant B's strengths (typed API client, optimistic UI, client caching) are about frontend state, which would have added a second layer of caching on top of the one that matters here.
 
 ## Key tradeoffs
 - **DB lock column instead of Redis or an in-memory lock.** It works across multiple server instances with no extra infrastructure and survives restarts. The cost is a couple of extra queries per generation, and a lease (30s) instead of a true mutex.
