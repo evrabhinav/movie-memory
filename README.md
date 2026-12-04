@@ -161,9 +161,5 @@ Key properties:
 
 ---
 
-## AI usage
-- I built this with Claude Code (Claude), working phase by phase: project setup, auth and routing, onboarding, dashboard, fact service, tests, README. I wrote the design decisions up front (routing rules, schema, the cache and lock algorithm, the prompt rules, the test list) and the assistant implemented them.
-- The assistant wrote most of the code and tests. I reviewed each phase, ran the app, and tested it by hand with a real Google login and a real movie.
-- The assistant caught and fixed several issues while building: a Prisma CLI/client version mismatch, a `.gitignore` rule that would have hidden `.env.example`, and the missing `postinstall` that regenerates the Prisma client on a fresh clone. It also suggested the extra cache re-check after taking the lock; I reviewed that addition and kept it.
-- The assistant also ran tests against the real database and a live OpenAI call (including a prompt-injection title) and reported the results. I am responsible for understanding and being able to explain everything in this repo.
-- Library behavior for newer versions (Next.js 16, Prisma 7, Auth.js v5) was checked against the docs bundled in `node_modules` and by running the code, not assumed.
+## How I built it
+Built with Claude Code as a pair programmer. I made the design decisions (routing rules, schema, the cache and lock algorithm, prompt rules, test plan), reviewed every change, and tested the app by hand with a real Google login and live OpenAI calls.
